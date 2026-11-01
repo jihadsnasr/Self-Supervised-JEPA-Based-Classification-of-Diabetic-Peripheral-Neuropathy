@@ -1,0 +1,23 @@
+# data and derived arrays (not part of the repository)
+*.npy
+*.npz
+*.csv
+data/
+NPY_maps*/
+
+# model checkpoints
+*.pt
+*.pth
+jepa_checkpoints/
+
+# python
+__pycache__/
+*.py[cod]
+*.pyc
+
+# environments and editors
+.venv/
+venv/
+.env
+.vscode/
+.idea/
