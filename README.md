@@ -13,6 +13,41 @@ Each walking event is stored as four 2D pressure maps: `P_contact`, `P_mean`, `P
 
 Evaluation uses 5-fold `GroupKFold` with the patient ID as the group. A patient never appears in both the training and the test split of the same fold. The reported metrics are the mean and standard deviation across folds.
 
+## Results
+
+Dataset: 54 patients (36 without neuropathy, 18 with), 532 walking events. Every number below is the mean ± standard deviation over 5 patient-grouped folds, with 10 or 11 test patients per fold.
+
+**Main result:** `run5fold_xgboost.py`, patient-level prediction, JEPA embedding (128 values) combined with 20 regional and global pressure features, XGBoost head.
+
+| Masking strategy | AUC | Accuracy | Balanced accuracy | F1 | Sensitivity | Specificity |
+|---|---|---|---|---|---|---|
+| random | 0.775 ± 0.097 | 0.760 ± 0.147 | 0.730 ± 0.140 | 0.609 ± 0.157 | 0.580 ± 0.238 | 0.879 ± 0.068 |
+| anatomy | **0.779 ± 0.036** | 0.725 ± 0.112 | 0.720 ± 0.059 | 0.587 ± 0.075 | 0.620 ± 0.221 | 0.819 ± 0.180 |
+| mixed | 0.719 ± 0.126 | 0.744 ± 0.103 | 0.698 ± 0.075 | 0.587 ± 0.129 | 0.553 ± 0.069 | 0.842 ± 0.150 |
+
+Confusion matrix for the random strategy, summed over the 5 folds (54 patients):
+
+| | predicted: no neuropathy | predicted: neuropathy |
+|---|---|---|
+| **true: no neuropathy** | 32 | 4 |
+| **true: neuropathy** | 9 | 9 |
+
+**How the setup got there.** Best mean AUC of each earlier configuration:
+
+| Setup | Best AUC |
+|---|---|
+| JEPA embedding only, one prediction per walking event, RBF SVM | 0.634 ± 0.123 (random) |
+| JEPA embedding only, one prediction per walking event, XGBoost | 0.606 ± 0.128 (mixed) |
+| JEPA embedding only, one prediction per patient, XGBoost | 0.674 ± 0.271 (mixed) |
+| JEPA embedding + 20 pressure features, one prediction per patient, XGBoost | **0.779 ± 0.036** (anatomy) |
+
+**Limits of these results.**
+
+- The dataset is small. With 10 or 11 test patients per fold, one patient changes a fold's accuracy by about 9 points, which is why the standard deviations are wide.
+- Sensitivity is the weak point. The model is good at clearing patients without neuropathy (specificity around 0.8 to 0.9) but misses roughly 4 in 10 patients who have it.
+- A baseline with the 20 pressure features alone was not run, so how much the JEPA embedding adds on top of those features is still an open question.
+- No hyperparameters were tuned. The masking strategies give similar results within the spread, so none of them is clearly best.
+
 ## Repository layout
 
 ```
@@ -87,4 +122,4 @@ python src/run5fold_xgboost.py --data_root <normalized_dir> --csv_path <features
 - `run5fold_svm.py` and `run5fold_xgboost.py` import the JEPA model and the dataset from `train_jepa.py`. They do not work with `train_jepa_per_sample.py`, because that version uses a different dataset output and a different encoder signature.
 - The two classifier scripts use different defaults for `--strategy`. The SVM script defaults to `anatomy`. The XGBoost script defaults to a mixed per-batch run when the flag is omitted.
 - The SVM hyperparameters are fixed at `C=1.0` with `gamma="scale"`. A nested cross-validation for `C` was not part of this version.
-- The repository does not include trained weights or result tables.
+- The repository does not include trained weights.
